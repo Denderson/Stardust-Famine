@@ -1,179 +1,181 @@
 ﻿using Stardust.SaveFile;
 using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 using UnityEngine;
 
-namespace Stardust.Anchors
+namespace Stardust.Anchors;
+
+public class Anchor : UpdatableAndDeletable
 {
-    public class Anchor : UpdatableAndDeletable//, IDrawable
+    public PlacedObject placedObject;
+
+    public AnchorData Data
     {
-        public PlacedObject placedObject;
-
-        public AnchorData Data
+        get
         {
-            get
+            if (placedObject?.data is not AnchorData data)
             {
-                if (placedObject?.data == null || placedObject.data is not AnchorData)
-                {
-                    throw new ArgumentException($"{nameof(PlacedObject)} was null or didn't contain a {nameof(AnchorData)} instance");
-                }
-                return placedObject.data as AnchorData;
+                throw new ArgumentException($"{nameof(PlacedObject)} was null or didn't contain a {nameof(AnchorData)} instance");
             }
+            return data;
         }
+    }
 
-        public int animationCounter;
+    public int animationCounter;
 
-        public readonly int firstBodySprite;
+    public readonly int firstBodySprite;
 
-        public readonly int firstAttachmentSprite;
+    public readonly int firstAttachmentSprite;
 
-        public readonly int firstEyeSprite;
+    public readonly int firstEyeSprite;
 
-        public readonly int distortionSprite;
+    public readonly int distortionSprite;
 
-        public readonly int totalSprites;
+    public readonly int totalSprites;
 
-        public Vector2 targetPos;
+    public Vector2 targetPos;
 
-        public Vector2 targetDir;
+    public Vector2 targetDir;
 
-        public Vector2 pos;
+    public Vector2 pos;
 
-        public AnchorFade fadeOut;
+    public Vector2 lastPos;
 
-        public int fadeOutCounter;
+    public AnchorGraphics graphics;
 
-        public PositionedSoundEmitter voice;
+    public AnchorFade fadeOut;
 
-        public float talking;
+    public int fadeOutCounter;
 
-        public float lastTalking;
+    public const int fadeOutDuration = 80;
 
-        public AnchorBehavior behavior;
+    public PositionedSoundEmitter voice;
 
-        public float[] freqSamples = new float[64];
+    public float talking;
 
-        public Anchor(PlacedObject placedObject, Room room)
+    public float lastTalking;
+
+    public AnchorBehavior behavior;
+
+    public float[] freqSamples = new float[64];
+
+    private bool checkedActive;
+
+    private bool meetingDone;
+
+    public Anchor(PlacedObject placedObject, Room room)
+    {
+        this.room = room;
+        this.placedObject = placedObject;
+        pos = placedObject.pos;
+        lastPos = pos;
+        targetPos = pos;
+        behavior = new AnchorBehavior(this);
+    }
+
+    public void StartDeactivate()
+    {
+        if (fadeOutCounter == 0)
         {
-            this.room = room;
-
-            // here should be the main part of Anchor code, including its graphics and stuff
+            fadeOutCounter = 1;
         }
+    }
 
-        public void AnchorMeetingFinished()
+    public void AnchorMeetingFinished()
+    {
+        if (meetingDone) return;
+        meetingDone = true;
+        if (room?.game?.GetStorySession?.saveState?.deathPersistentSaveData != null)
         {
-            if (this?.room?.game?.GetStorySession?.saveState?.deathPersistentSaveData != null)
+            room.game.GetStorySession.saveState.deathPersistentSaveData.SetAnchorMeeting(Data.type);
+        }
+    }
+
+    public void DeactivateAnchor()
+    {
+        behavior?.Cleanup();
+        graphics?.Destroy();
+        graphics = null;
+        voice = null;
+        Destroy();
+    }
+
+    public override void Update(bool eu)
+    {
+        base.Update(eu);
+
+        if (slatedForDeletetion) return;
+
+        if (!checkedActive)
+        {
+            checkedActive = true;
+            if (!AnchorData.Active(room.game, Data.type))
             {
-                this.room.game.GetStorySession.saveState.deathPersistentSaveData.SetAnchorMeeting(this.Data.type);
-            }
-            // do the dissapearing code here
-        }
-
-        public void DeactivateAnchor()
-        {
-            this.Destroy();
-        }
-
-        public override void Update(bool eu)
-        {
-            base.Update(eu);
-            if (base.slatedForDeletetion)
-            {
+                Destroy();
                 return;
             }
-            if (placedObject != null)
+            graphics = new AnchorGraphics(this);
+            room.AddObject(graphics);
+        }
+
+        animationCounter++;
+
+        if (placedObject != null)
+        {
+            targetPos = placedObject.pos;
+            //targetDir = -(placedObject.data as PlacedObject.ResizableObjectData).handlePos.normalized;
+        }
+
+        lastPos = pos;
+        pos = Vector2.Lerp(pos, targetPos, 0.1f);
+
+        behavior?.Update();
+
+        if (fadeOutCounter == 0 && behavior != null && behavior.Vanish)
+        {
+            StartDeactivate();
+        }
+
+        if (voice != null)
+        {
+            voice.alive = true;
+            voice.pos = pos;
+            if (voice.slatedForDeletetion)
             {
-                targetPos = placedObject.pos;
-                //targetDir = -(placedObject.data as PlacedObject.ResizableObjectData).handlePos.normalized;
+                voice = null;
             }
-            behavior?.Update();
-            /*if (fadeOutCounter == 0 && behavior != null && behavior.Vanish)
+        }
+
+        lastTalking = talking;
+        talking = Mathf.MoveTowards(talking, (voice != null) ? 1f : 0f, 1f / 30f);
+
+        if (behavior != null && behavior.NoticedPlayer && fadeOutCounter == 0)
+        {
+            foreach (AbstractCreature abstractPlayer in room.game.Players)
             {
-                StartDeactivate();
-            }*/
-            if (voice != null)
-            {
-                voice.alive = true;
-                voice.pos = pos;
-                if (voice.slatedForDeletetion)
-                {
-                    voice = null;
-                }
-            }
-            lastTalking = talking;
-            talking = Mathf.MoveTowards(talking, (voice != null) ? 1f : 0f, 1f / 30f);
-            foreach (AbstractCreature player2 in room.game.Players)
-            {
-                if (player2.realizedCreature is Player player && player.room == room && player.graphicsModule is PlayerGraphics playerGraphics)
+                if (abstractPlayer.realizedCreature is Player player && player.room == room && player.graphicsModule is PlayerGraphics playerGraphics)
                 {
                     playerGraphics.LookAtPoint(pos, 10000f);
                 }
             }
-            if (fadeOutCounter > 0)
-            {
-                fadeOutCounter++;
-            }
-            if (fadeOutCounter > 80)
-            {
-                if (fadeOut == null)
-                {
-                    //fadeOut = new AnchorFade(pos);
-                    //room.AddObject(fadeOut);
-                }
-                //fadeOut.setPos = body[0].pos;
-                if (true) //fadeOut.RampingDown)
-                {
-                    DeactivateAnchor();
-                }
-            }
-            // TODO: Graphics and moving code
         }
 
-
-        /* void IDrawable.AddToContainer(RoomCamera.SpriteLeaser sLeaser, RoomCamera rCam, FContainer newContatiner)
+        if (fadeOutCounter > 0)
         {
-            if (newContatiner == null)
+            fadeOutCounter++;
+        }
+        if (fadeOutCounter > fadeOutDuration)
+        {
+            if (fadeOut == null)
             {
-                newContatiner = rCam.ReturnFContainer("Items");
+                fadeOut = new AnchorFade(pos);
+                room.AddObject(fadeOut);
             }
-            for (int i = 0; i < sLeaser.sprites.Length; i++)
+            fadeOut.setPos = pos;
+            if (fadeOut.RampingDown)
             {
-                sLeaser.sprites[i].RemoveFromContainer();
-                if (i == DistortionSprite)
-                {
-                    rCam.ReturnFContainer("Bloom").AddChild(sLeaser.sprites[i]);
-                }
-                else if (i == LightSprite)
-                {
-                    rCam.ReturnFContainer("Foreground").AddChild(sLeaser.sprites[i]);
-                }
-                else if (i == FadeSprite)
-                {
-                    rCam.ReturnFContainer("Bloom").AddChild(sLeaser.sprites[i]);
-                }
-                else
-                {
-                    newContatiner.AddChild(sLeaser.sprites[i]);
-                }
+                AnchorMeetingFinished();
+                DeactivateAnchor();
             }
         }
-
-        void IDrawable.ApplyPalette(RoomCamera.SpriteLeaser sLeaser, RoomCamera rCam, RoomPalette palette)
-        {
-            
-        }
-
-        void IDrawable.DrawSprites(RoomCamera.SpriteLeaser sLeaser, RoomCamera rCam, float timeStacker, Vector2 camPos)
-        {
-            
-        }
-
-        void IDrawable.InitiateSprites(RoomCamera.SpriteLeaser sLeaser, RoomCamera rCam)
-        {
-            
-        } */
     }
 }

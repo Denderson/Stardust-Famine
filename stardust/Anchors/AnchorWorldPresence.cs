@@ -1,12 +1,5 @@
-﻿using RWCustom;
-using Stardust.CWTs;
-using System;
+﻿using System;
 using System.Collections.Generic;
-using System.IO;
-using System.Linq;
-using System.Runtime.CompilerServices;
-using System.Text;
-using System.Threading.Tasks;
 using UnityEngine;
 using static Stardust.Plugin;
 using static Stardust.Enums;
@@ -27,56 +20,37 @@ namespace Stardust.Anchors
 
         public AnchorWorldPresence(World world, AnchorID anchorID, string spotRoom, Dictionary<string, int> presenceRooms)
         {
-            this.anchorID = anchorID;
             this.world = world;
-            if (spotRoom == null || spotRoom.Trim().ToLowerInvariant() == "placeholder")
+            this.anchorID = anchorID;
+            this.presenceRooms = presenceRooms ?? new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            songName = GetSongName(anchorID);
+
+            if (spotRoom == null || spotRoom.Trim().Equals("placeholder", StringComparison.OrdinalIgnoreCase))
+            {
                 Log.LogMessage("No room to assign anchor to!!! Or placeholder.");
-            this.anchorRoom = world.GetAbstractRoom(spotRoom);
-            this.presenceRooms = [];
-            this.presenceRooms = presenceRooms;
+            }
+            else
+            {
+                anchorRoom = world.GetAbstractRoom(spotRoom.Trim().ToUpperInvariant());
+                if (anchorRoom == null)
+                {
+                    Log.LogMessage($"ANCHOR ROOM NOT FOUND: {spotRoom}");
+                }
+            }
+        }
+
+        private static string GetSongName(AnchorID anchorID)
+        {
             switch (anchorID)
             {
                 case AnchorID.Deeperspace:
-                {
-                    this.songName = null;
-                    break;
-                }
                 case AnchorID.Ripplespace:
-                {
-                    this.songName = null;
-                    break;
-                }
                 case AnchorID.Carnalplane:
-                {
-                    this.songName = null;
-                    break;
-                }
                 case AnchorID.Karmaspace:
-                {
-                    this.songName = null;
-                    break;
-                }
                 case AnchorID.Mindspace:
-                {
-                    this.songName = null;
-                    break;
-                }
                 case AnchorID.Weaverspace:
-                {
-                    this.songName = null;
-                    break;
-                }
-                default:
-                {
-                    Log.LogMessage("No AnchorID!");
-                    this.songName = null;
-                    break;
-                }
-            }
-            
-            if (this.anchorRoom == null)
-            {
-                Log.LogMessage($"ANCHOR ROOM NOT FOUND: {spotRoom}");
+                case AnchorID.Interstice: return null;
+                default: return null;
             }
         }
 
@@ -91,29 +65,15 @@ namespace Stardust.Anchors
 
         public float AnchorMode(AbstractRoom room)
         {
-            if (room == null)
-            {
-                return 0.0f;
-            }
-            if (anchorRoom != null && anchorRoom == room)
-                return 1f;
-            if (presenceRooms != null && presenceRooms.Count > 0)
-            {
-                if (presenceRooms.TryGetValue(room.name, out int value))
-                    return value * 0.01f;
-                Log.LogMessage("Couldnt find this room in presence rooms!");
-                return 0f;
-            }
-            Log.LogMessage("Presence rooms is empty!");
+            if (room == null) return 0f;
+            if (anchorRoom != null && anchorRoom.index == room.index) return 1f;
+            if (presenceRooms != null && presenceRooms.TryGetValue(room.name, out int value)) return Mathf.Clamp01(value * 0.01f);
             return 0f;
         }
 
         public float AttractionValueForCreature(AbstractRoom room, CreatureTemplate.Type tp, float defValue)
         {
-            if (AnchorMode(room) > 0f)
-            {
-                return 0f;
-            }
+            if (AnchorMode(room) > 0f) return 0f;
             float num = CreaturesAllowedInThisRoom(room);
             return Mathf.Lerp(Mathf.Min(defValue, num), defValue * num, 0.5f);
         }

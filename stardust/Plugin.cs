@@ -182,11 +182,7 @@ namespace Stardust
 
                 // anchor
                 {
-                    On.World.LoadWorldForFastTravel_Timeline_List1_Int32Array_Int32Array_Int32Array += AnchorHooks.World_LoadWorldForFastTravel_Timeline_List1_Int32Array_Int32Array_Int32Array;
-                    On.Music.PlayerThreatTracker.Update += AnchorHooks.PlayerThreatTracker_Update;
-                    On.Music.MusicPlayer.GameRequestsSong += AnchorHooks.MusicPlayer_GameRequestsSong;
-                    On.Music.GhostSong.Update += AnchorHooks.GhostSong_Update;
-                    On.HUD.DialogBox.DrawPos += AnchorHooks.DialogBox_DrawPos;
+                    AnchorHooks.Apply();
                 }
 
                 // il hooks
@@ -217,9 +213,6 @@ namespace Stardust
                 if (!isInit)
                 {
                     isInit = true;
-
-                    Pom.Pom.RegisterManagedObject<Anchor, AnchorData, ManagedRepresentation>("AnchorSpot", "Stardust Famine");
-                    Logger.LogMessage("Filter registered!!!!");
 
                     WorldLoader.Preprocessing.preprocessorConditions.Add(ConditionalsCode.StardustConditions);
                     

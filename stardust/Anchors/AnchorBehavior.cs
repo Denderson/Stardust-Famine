@@ -1,10 +1,11 @@
 ﻿using System.Linq;
 using HUD;
-using Stardust.Anchors;
 using UnityEngine;
-using static Stardust.Anchors.Anchor;
+using static Stardust.Enums;
+using static Stardust.Enums.ConversationIDs;
 
 namespace Stardust.Anchors;
+
 public class AnchorBehavior : Conversation.IOwnAConversation
 {
     public class Stage : ExtEnum<Stage>
@@ -15,9 +16,9 @@ public class AnchorBehavior : Conversation.IOwnAConversation
 
         public static Stage Talking = new("Talking", register: true);
 
-        public static Stage Pause = new Stage("Pause", register: true);
+        public static Stage Pause = new("Pause", register: true);
 
-        public static Stage Disappear = new Stage("Disappear", register: true);
+        public static Stage Disappear = new("Disappear", register: true);
 
         public Stage(string value, bool register = false)
             : base(value, register)
@@ -45,6 +46,8 @@ public class AnchorBehavior : Conversation.IOwnAConversation
 
     public bool NoticedPlayer => stage != Stage.Idle;
 
+    public RainWorld rainWorld => owner.room.game.rainWorld;
+
     public bool IsOnScreen
     {
         get
@@ -67,7 +70,7 @@ public class AnchorBehavior : Conversation.IOwnAConversation
             {
                 return conversation.dialogBox;
             }
-            global::HUD.HUD hud = owner.room.game.cameras[0].hud;
+            HUD.HUD hud = owner.room.game.cameras[0].hud;
             if (hud.dialogBox == null)
             {
                 hud.InitDialogBox();
@@ -85,6 +88,7 @@ public class AnchorBehavior : Conversation.IOwnAConversation
     {
         timeInStage++;
         conversation?.Update();
+
         if (stage == Stage.Idle)
         {
             if (IsOnScreen)
@@ -95,14 +99,14 @@ public class AnchorBehavior : Conversation.IOwnAConversation
             {
                 onScreenCounter = 0;
             }
-            if (onScreenCounter > 60)
+            if (onScreenCounter > noticePlayerDelay)
             {
                 NextStage();
             }
         }
         else if (stage == Stage.Noticed)
         {
-            if (timeInStage > 100)
+            if (timeInStage > speakDelay)
             {
                 StartMonologue();
                 NextStage();
@@ -113,60 +117,49 @@ public class AnchorBehavior : Conversation.IOwnAConversation
             if (!AnyCameraInRoom)
             {
                 //owner.StopSpeaking();
-                conversation?.Destroy();
-                conversation = null;
+                Cleanup();
                 stage = Stage.Idle;
                 onScreenCounter = 0;
                 timeInStage = 0;
             }
-            else
+            else if (conversation == null || conversation.slatedForDeletion)
             {
-                if (!conversation.slatedForDeletion)
-                {
-                    return;
-                }
-                conversation = null;
-                Player player = null;
-                float num = 0f;
-                for (int i = 0; i < owner.room.game.Players.Count; i++)
-                {
-                    if (owner.room.game.Players[i].realizedCreature != null)
-                    {
-                        Player player2 = owner.room.game.Players[i].realizedCreature as Player;
-                        if (player2.controller == null)
-                        {
-                            player2.controller = new Player.NullController();
-                        }
-                        if (player2.room == owner.room && (player == null || Vector2.Distance(player2.mainBodyChunk.pos, owner.pos) < num))
-                        {
-                            player = player2;
-                            num = Vector2.Distance(player2.mainBodyChunk.pos, owner.pos);
-                        }
-                    }
-                }
-                if (player != null)
-                {
-                    owner.room.game.cameras[0].EnterCutsceneMode(player.abstractCreature, RoomCamera.CameraCutsceneType.Standard);
-                }
+                Cleanup();
                 NextStage();
             }
         }
         else if (stage == Stage.Pause)
         {
-            if (timeInStage > 160)
+            if (timeInStage > disappearDelay)
             {
                 NextStage();
             }
         }
-        else
+    }
+
+    public void Cleanup()
+    {
+        if (conversation != null)
         {
-            _ = stage == Stage.Disappear;
+            conversation.ClearExtraBoxes();
+            conversation.Destroy();
+            conversation = null;
         }
     }
 
     public Conversation.ID GetConversationID()
     {
-        return null;
+        return owner.Data.type switch
+        {
+            AnchorID.Deeperspace => deeperspaceAnchor,
+            AnchorID.Ripplespace => ripplespaceAnchor,
+            AnchorID.Carnalplane => carnalplaneAnchor,
+            AnchorID.Karmaspace => karmaspaceAnchor,
+            AnchorID.Mindspace => mindspaceAnchor,
+            AnchorID.Weaverspace => weaverspaceAnchor,
+            AnchorID.Interstice => intersticeAnchor,
+            _ => null,
+        };
     }
 
     public void StartMonologue()
@@ -177,7 +170,7 @@ public class AnchorBehavior : Conversation.IOwnAConversation
 
     public void StartVanish()
     {
-        //owner.StartDeactivate();
+        owner.StartDeactivate();
     }
 
     public virtual string ReplaceParts(string s)
@@ -203,13 +196,13 @@ public class AnchorBehavior : Conversation.IOwnAConversation
         {
             stage = Stage.Pause;
         }
+        else if (stage == Stage.Pause)
+        {
+            stage = Stage.Disappear;
+        }
         else
         {
-            if (!(stage == Stage.Pause))
-            {
-                return;
-            }
-            stage = Stage.Disappear;
+            return;
         }
         timeInStage = 0;
     }

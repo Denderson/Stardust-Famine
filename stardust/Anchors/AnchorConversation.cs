@@ -57,12 +57,7 @@ public class AnchorConversation : Conversation
 
     public SoundID Voiceline { get; private set; }
 
-    public AnchorConversation(
-        IOwnAConversation interfaceOwner,
-        ID id,
-        DialogBox dialogBox)
-
-        : base(interfaceOwner, id, dialogBox)
+    public AnchorConversation(IOwnAConversation interfaceOwner, ID id, DialogBox dialogBox) : base(interfaceOwner, id, dialogBox)
     {
         DialogueBoxes = new();
 
@@ -75,34 +70,41 @@ public class AnchorConversation : Conversation
 
     public override void AddEvents()
     {
-        LoadEventsFromFile(GetConversationFile(id));
+        int file = GetConversationFile(id);
+        if (file < 0)
+        {
+            return;
+        }
+        LoadEventsFromFile(file);
     }
+
     private void TestDialogueSystem(HUD.HUD hud)
     {
-        DialogueBoxes.Dialogs.Add(dialogBox);
-
         DialogBox leftBox = DialogueBoxes.CreateBox(hud, new Vector2(-400f, 120f));
-        leftBox.NewMessage("Greetings",0);
+        leftBox.NewMessage("Greetings", 0);
 
         DialogBox rightBox = DialogueBoxes.CreateBox(hud, new Vector2(400f, -50f));
-
         rightBox.NewMessage("Hello", 0);
 
         DialogBox topBox = DialogueBoxes.CreateBox(hud, new Vector2(0f, 300f));
-
         topBox.NewMessage("Howdy", 0);
+    }
+
+    public void ClearExtraBoxes()
+    {
+        DialogueBoxes.Clear(dialogBox.hud);
     }
 
     private static SoundID GetVoiceline(ID id)
     {
+        if (id == null) return null;
         if (id == deeperspaceAnchor) return SoundIDs.deeperspaceAnchor;
-        else if (id == ripplespaceAnchor) return SoundIDs.ripplespaceAnchor;
-        else if (id == carnalplaneAnchor) return SoundIDs.carnalplaneAnchor;
-        else if (id == karmaspaceAnchor) return SoundIDs.karmaspaceAnchor;
-        else if (id == mindspaceAnchor) return SoundIDs.mindspaceAnchor;
-        else if (id == weaverspaceAnchor) return SoundIDs.weaverspaceAnchor;
-        else if (id == intersticeAnchor) return SoundIDs.intersticeAnchor;
-
+        if (id == ripplespaceAnchor) return SoundIDs.ripplespaceAnchor;
+        if (id == carnalplaneAnchor) return SoundIDs.carnalplaneAnchor;
+        if (id == karmaspaceAnchor) return SoundIDs.karmaspaceAnchor;
+        if (id == mindspaceAnchor) return SoundIDs.mindspaceAnchor;
+        if (id == weaverspaceAnchor) return SoundIDs.weaverspaceAnchor;
+        if (id == intersticeAnchor) return SoundIDs.intersticeAnchor;
         return null;
     }
 
