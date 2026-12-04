@@ -24,6 +24,9 @@ public class AnchorData : ManagedData
 
     public static bool Active(RainWorldGame game, AnchorID type)
     {
+        return true;
+
+
         if (game == null || !game.IsStorySession) return false;
 
         DeathPersistentSaveData data = game?.GetStorySession?.saveState?.deathPersistentSaveData;

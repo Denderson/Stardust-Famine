@@ -11,17 +11,17 @@ namespace Stardust.Anchors;
 
 public class AnchorDialogueBoxes
 {
-    public readonly List<DialogBox> Dialogs = new();
+    public readonly List<DialogBox> Dialogs = [];
 
     public DialogBox MainBox => Dialogs.Count > 0 ? Dialogs[0] : null;
 
-    public DialogBox CreateBox(HUD.HUD hud, Vector2 positionOffset)
+    public DialogBox CreateBox(HUD.HUD hud, Vector2 position)
     {
         DialogBox box = new(hud);
         if (DialogBoxCWT.TryGetData(box, out var data))
         {
             data.isAnchorBox = true;
-            data.positionOffset = positionOffset;
+            data.position = position;
         }
 
         hud.parts.Add(box);
@@ -60,12 +60,9 @@ public class AnchorConversation : Conversation
     public AnchorConversation(IOwnAConversation interfaceOwner, ID id, DialogBox dialogBox) : base(interfaceOwner, id, dialogBox)
     {
         DialogueBoxes = new();
-
         Voiceline = GetVoiceline(id);
 
         AddEvents();
-
-        TestDialogueSystem(dialogBox.hud);
     }
 
     public override void AddEvents()
@@ -73,12 +70,13 @@ public class AnchorConversation : Conversation
         int file = GetConversationFile(id);
         if (file < 0)
         {
+            events.Add(new TextEvent(this, 0, "Test line", 300));
             return;
         }
         LoadEventsFromFile(file);
     }
 
-    private void TestDialogueSystem(HUD.HUD hud)
+    public void TestDialogueSystem(HUD.HUD hud)
     {
         DialogBox leftBox = DialogueBoxes.CreateBox(hud, new Vector2(-400f, 120f));
         leftBox.NewMessage("Greetings", 0);

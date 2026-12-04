@@ -1,8 +1,8 @@
 ﻿using System.Linq;
 using HUD;
-using UnityEngine;
 using static Stardust.Enums;
 using static Stardust.Enums.ConversationIDs;
+using static Stardust.Plugin;
 
 namespace Stardust.Anchors;
 
@@ -173,12 +173,12 @@ public class AnchorBehavior : Conversation.IOwnAConversation
         owner.StartDeactivate();
     }
 
-    public virtual string ReplaceParts(string s)
+    public string ReplaceParts(string s)
     {
         return s;
     }
 
-    public virtual void SpecialEvent(string eventName)
+    public void SpecialEvent(string eventName)
     {
     }
 

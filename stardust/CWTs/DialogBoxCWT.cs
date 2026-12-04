@@ -26,7 +26,7 @@ namespace Stardust.CWTs
         public class DataClass
         {
             public bool isAnchorBox = false;
-            public Vector2 positionOffset = new();
+            public Vector2 position = new();
         }
     }
 }

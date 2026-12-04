@@ -113,7 +113,7 @@ public class Anchor : UpdatableAndDeletable
                 Destroy();
                 return;
             }
-            graphics = new AnchorGraphics(this);
+            graphics = AnchorGraphics.Create(this);
             room.AddObject(graphics);
         }
 
@@ -126,7 +126,6 @@ public class Anchor : UpdatableAndDeletable
         }
 
         lastPos = pos;
-        pos = Vector2.Lerp(pos, targetPos, 0.1f);
 
         behavior?.Update();
 

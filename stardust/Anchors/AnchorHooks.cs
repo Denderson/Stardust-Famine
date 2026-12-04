@@ -31,7 +31,7 @@ public static class AnchorHooks
 
         if (DialogBoxCWT.TryGetData(self, out var data) && data.isAnchorBox)
         {
-            value += data.positionOffset;
+            value += data.position;
         }
         return value;
     }
@@ -118,39 +118,28 @@ public static class AnchorHooks
             Log.LogMessage("AnchorID is null!");
             return AnchorID.None;
         }
-        switch (id.Trim().ToLowerInvariant())
+        return id.Trim().ToLowerInvariant() switch
         {
-            case "deeperspace": return AnchorID.Deeperspace;
-            case "ripplespace": return AnchorID.Ripplespace;
-            case "carnalplane": return AnchorID.Carnalplane;
-            case "karmaspace": return AnchorID.Karmaspace;
-            case "mindspace": return AnchorID.Mindspace;
-            case "weaverspace": return AnchorID.Weaverspace;
-            case "interstice": return AnchorID.Interstice;
-            default: return AnchorID.None;
-        }
+            "deeperspace" => AnchorID.Deeperspace,
+            "ripplespace" => AnchorID.Ripplespace,
+            "carnalplane" => AnchorID.Carnalplane,
+            "karmaspace" => AnchorID.Karmaspace,
+            "mindspace" => AnchorID.Mindspace,
+            "weaverspace" => AnchorID.Weaverspace,
+            "interstice" => AnchorID.Interstice,
+            _ => AnchorID.None,
+        };
     }
 
     public static void Creature_Update(On.Creature.orig_Update orig, Creature self, bool eu)
     {
         orig(self, eu);
 
-        if (self is Player || self.dead || self.room?.abstractRoom == null)
-        {
-            return;
-        }
-        if (self.Template.type == CreatureTemplate.Type.Overseer)
-        {
-            return;
-        }
-        if (!WorldCWT.TryGetData(self.room.world, out var data) || data.anchorWorldPresence == null)
-        {
-            return;
-        }
-        if (data.anchorWorldPresence.CreaturesSleepInRoom(self.room.abstractRoom))
-        {
-            self.stun = Math.Max(self.stun, 20);
-        }
+        if (self is Player || self.dead || self.room?.abstractRoom == null) return;
+        if (!WorldCWT.TryGetData(self.room.world, out var data) || data.anchorWorldPresence == null) return;
+        if (!data.anchorWorldPresence.CreaturesSleepInRoom(self.room.abstractRoom)) return;
+
+        self.stun = Math.Max(self.stun, 20);
     }
 
     public static void PlayerThreatTracker_Update(On.Music.PlayerThreatTracker.orig_Update orig, PlayerThreatTracker self)
@@ -223,7 +212,7 @@ public static class AnchorHooks
 
     private static void TrySpawnAnchor(World world)
     {
-        if (world?.game != null && !world.singleRoomWorld && world.game.session is StoryGameSession && SharedMechanics(world.game.GetStorySession.saveStateNumber))
+        if (world?.game != null && world.game.IsStorySession)
         {
             world.SpawnAnchor();
         }
