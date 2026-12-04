@@ -98,6 +98,7 @@ namespace Stardust
                         On.PlayerGraphics.DrawSprites += BitterGraphics.PlayerGraphics_DrawSprites;
                         On.PlayerGraphics.ApplyPalette += BitterGraphics.PlayerGraphics_ApplyPalette;
                         On.PlayerGraphics.MuddableSprite += BitterGraphics.PlayerGraphics_MuddableSprite;
+                        On.PlayerGraphics.DefaultFaceSprite_float_int += BitterGraphics.PlayerGraphics_DefaultFaceSprite_float_int;
                     }
 
 
@@ -246,6 +247,7 @@ namespace Stardust
             Futile.atlasManager.LoadImage("atlases/sfsmallkarma11");
             Futile.atlasManager.LoadImage("atlases/BitterSpike");
             Futile.atlasManager.LoadImage("atlases/BitterSpikeEnd");
+            Futile.atlasManager.LoadAtlas("atlases/BitterFace");
             optionsMenuInstance = new OptionsMenu(this);
             try
             {
