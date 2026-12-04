@@ -5,9 +5,21 @@
 	"features": {
 		"color": "695532",
 		"custom_colors": [
-			{ "name": "Body", "story": "865B5F" },
-			{ "name": "Eyes", "story": "FFFFFF" },
-			{ "name": "Gills", "story": "3D2C2F" }
+			{
+				"name": "Body",
+				"story": "865B5F",
+				"arena": [ "FFFFFF", "FFFF73", "FF7373", "0E0919" ]
+			},
+			{
+				"name": "Eyes",
+				"story": "101010",
+				"arena": [ "101010", "101010", "101010", "FFFFFF" ]
+			},
+			{
+				"name": "Spikes",
+				"story": "3D2C2F",
+				"arena": [ "40A6D1", "4FBA42", "992999", "F4BFF1" ]
+			}
 		],
 		"food_min": 3,
 		"food_max": 6,

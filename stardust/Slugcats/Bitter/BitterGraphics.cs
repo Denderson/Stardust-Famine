@@ -194,6 +194,17 @@ namespace Stardust.Slugcats.Bitter
                     }
                 }
             }
+            if (sLeaser?.sprites is { Length: > 9 } && self?.player?.SlugCatClass == Enums.SlugcatStatsName.bitter)
+            {
+                if (self.player.dead)
+                {
+                    sLeaser.sprites[9].element = Futile.atlasManager.GetElementWithName("BitterFaceDead");
+                }
+                else if (!self.player.Consious)
+                {
+                    sLeaser.sprites[9].element = Futile.atlasManager.GetElementWithName("BitterFaceStunned");
+                }
+            }
         }
 
         public static void PlayerGraphics_AddToContainer(On.PlayerGraphics.orig_AddToContainer orig, PlayerGraphics self, RoomCamera.SpriteLeaser sLeaser, RoomCamera rCam, FContainer newContatiner)
@@ -243,6 +254,16 @@ namespace Stardust.Slugcats.Bitter
 
                 self.AddToContainer(sLeaser, rCam, null);
             }
+        }
+        public static string PlayerGraphics_DefaultFaceSprite_float_int(On.PlayerGraphics.orig_DefaultFaceSprite_float_int orig, PlayerGraphics self, float eyeScale, int imgIndex)
+        {
+            if (self?.player != null && self.player.SlugCatClass == Enums.SlugcatStatsName.bitter)
+            {
+                string blink = self.blink != 0 ? "A" : "B";
+
+                return "BitterFace" + blink + imgIndex;
+            }
+            return orig(self, eyeScale, imgIndex);
         }
     }
 }
