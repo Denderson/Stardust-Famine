@@ -97,7 +97,7 @@ public class AnchorGraphics : CosmeticSprite
 
     public override void AddToContainer(RoomCamera.SpriteLeaser sLeaser, RoomCamera rCam, FContainer newContainer)
     {
-        newContainer ??= rCam.ReturnFContainer("Items");
+        newContainer ??= rCam.ReturnFContainer("Foreground");
         foreach (FSprite sprite in sLeaser.sprites)
         {
             sprite.RemoveFromContainer();
