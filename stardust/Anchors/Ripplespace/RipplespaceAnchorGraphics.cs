@@ -46,13 +46,12 @@ public class RipplespaceAnchorGraphics : AnchorGraphics
     public const float spineBranchMinAttach = 0.2f;
     public const float spineBranchMaxAttach = 0.7f;
 
-    public const int lightPointStep = 2;
-    public const int spineLights = spineSegments / lightPointStep + 1;
-    public const float spineLightRad = 10f;
-    public const float spineBranchLightRad = 7f;
+    public const float spineGlowSize = 8f;
+    public const float spineBranchGlowSize = 5f;
+
     public const float dimLightAlpha = 0.15f;
     public const float brightLightAlpha = 0.25f;
-    public const float lightGrow = 0.3f;
+    public const float lightGrow = 0.5f;
 
     public const float glowSpeed = 0.02f;
     public const float idleGlowMin = 0.2f;
@@ -66,6 +65,10 @@ public class RipplespaceAnchorGraphics : AnchorGraphics
     public const float headGlowBoost = 1.4f;
     public const float headGlowDimAlpha = 0.15f;
     public const float headGlowBrightAlpha = 0.35f;
+
+    public static bool distortionVisible = false;
+    public const float distortionSize = 165f;
+    public const float distortionAlpha = 0.3f;
 
     public const float windStrength = 3f;
     public const float windSpeed = 0.03f;
@@ -105,7 +108,7 @@ public class RipplespaceAnchorGraphics : AnchorGraphics
         }
     }
 
-    public int HeadGlowSprite
+    public int DistortionSprite
     {
         get
         {
@@ -113,7 +116,7 @@ public class RipplespaceAnchorGraphics : AnchorGraphics
         }
     }
 
-    public int HeadSprite
+    public int HeadGlowSprite
     {
         get
         {
@@ -121,7 +124,7 @@ public class RipplespaceAnchorGraphics : AnchorGraphics
         }
     }
 
-    public int CloakSprite
+    public int HeadSprite
     {
         get
         {
@@ -129,31 +132,39 @@ public class RipplespaceAnchorGraphics : AnchorGraphics
         }
     }
 
+    public int CloakSprite
+    {
+        get
+        {
+            return 3;
+        }
+    }
+
     public int SpineSprite(int spine)
     {
-        return 3 + spine;
+        return 4 + spine;
     }
 
     public int BranchSprite(int spine, int branch)
     {
-        return 3 + spineCount + spine * spineMaxBranches + branch;
+        return 4 + spineCount + spine * spineMaxBranches + branch;
     }
 
-    public int SpineLightSprite(int spine, int light)
+    public int SpineGlowSprite(int spine)
     {
-        return BranchSprite(spineCount, 0) + spine * spineLights + light;
+        return BranchSprite(spineCount, 0) + spine;
     }
 
-    public int BranchLightSprite(int spine, int branch)
+    public int BranchGlowSprite(int spine, int branch)
     {
-        return SpineLightSprite(spineCount, 0) + spine * spineMaxBranches + branch;
+        return SpineGlowSprite(spineCount) + spine * spineMaxBranches + branch;
     }
 
     public int TotalSprites
     {
         get
         {
-            return BranchLightSprite(spineCount, 0);
+            return BranchGlowSprite(spineCount, 0);
         }
     }
 
@@ -241,9 +252,35 @@ public class RipplespaceAnchorGraphics : AnchorGraphics
         return triangles;
     }
 
+    public static TriangleMesh.Triangle[] GlowTriangles(int segments)
+    {
+        TriangleMesh.Triangle[] triangles = new TriangleMesh.Triangle[segments * 4];
+        int index = 0;
+
+        for (int i = 0; i < segments; i++)
+        {
+            int left = i * 3;
+            int center = left + 1;
+            int right = left + 2;
+
+            triangles[index++] = new TriangleMesh.Triangle(left, center, left + 3);
+            triangles[index++] = new TriangleMesh.Triangle(center, center + 3, left + 3);
+            triangles[index++] = new TriangleMesh.Triangle(center, right, center + 3);
+            triangles[index++] = new TriangleMesh.Triangle(right, right + 3, center + 3);
+        }
+
+        return triangles;
+    }
+
     public override void InitiateBodySprites(RoomCamera.SpriteLeaser sLeaser, RoomCamera rCam)
     {
         sLeaser.sprites = new FSprite[TotalSprites];
+
+        sLeaser.sprites[DistortionSprite] = new FSprite("Futile_White")
+        {
+            shader = rCam.game.rainWorld.Shaders["GhostDistortion"],
+            scale = distortionSize / 8f
+        };
 
         sLeaser.sprites[HeadGlowSprite] = new FSprite("Futile_White")
         {
@@ -261,22 +298,13 @@ public class RipplespaceAnchorGraphics : AnchorGraphics
         {
             sLeaser.sprites[SpineSprite(spine)] = TriangleMesh.MakeLongMesh(spineSegments, false, true);
 
+            sLeaser.sprites[SpineGlowSprite(spine)] = new TriangleMesh("Futile_White", GlowTriangles(spineSegments), true);
+
             for (int branch = 0; branch < spineMaxBranches; branch++)
             {
                 sLeaser.sprites[BranchSprite(spine, branch)] = TriangleMesh.MakeLongMesh(spineBranchSegments, true, true);
 
-                sLeaser.sprites[BranchLightSprite(spine, branch)] = new FSprite("Futile_White")
-                {
-                    shader = rCam.game.rainWorld.Shaders["FlatLight"]
-                };
-            }
-
-            for (int light = 0; light < spineLights; light++)
-            {
-                sLeaser.sprites[SpineLightSprite(spine, light)] = new FSprite("Futile_White")
-                {
-                    shader = rCam.game.rainWorld.Shaders["FlatLight"]
-                };
+                sLeaser.sprites[BranchGlowSprite(spine, branch)] = new TriangleMesh("Futile_White", GlowTriangles(spineBranchSegments), true);
             }
         }
     }
@@ -288,7 +316,15 @@ public class RipplespaceAnchorGraphics : AnchorGraphics
         for (int i = 0; i < sLeaser.sprites.Length; i++)
         {
             sLeaser.sprites[i].RemoveFromContainer();
-            newContainer.AddChild(sLeaser.sprites[i]);
+
+            if (i == DistortionSprite)
+            {
+                rCam.ReturnFContainer("GrabShaders").AddChild(sLeaser.sprites[i]);
+            }
+            else
+            {
+                newContainer.AddChild(sLeaser.sprites[i]);
+            }
         }
     }
 
@@ -328,6 +364,27 @@ public class RipplespaceAnchorGraphics : AnchorGraphics
         }
     }
 
+    public static void DrawGlowMesh(TriangleMesh mesh, NervePoint[] points, float alphaScale, float startWidth, float endWidth, Color color)
+    {
+        int segments = points.Length - 1;
+
+        for (int i = 0; i <= segments; i++)
+        {
+            Vector2 dir = Custom.DirVec(points[Mathf.Max(i - 1, 0)].pos, points[Mathf.Min(i + 1, segments)].pos);
+            Vector2 perp = Custom.PerpendicularVector(dir);
+            float width = Mathf.Lerp(startWidth, endWidth, i / (float)segments);
+            Color centerColor = new(color.r, color.g, color.b, points[i].alpha * alphaScale);
+            Color edgeColor = new(color.r, color.g, color.b, 0f);
+
+            mesh.MoveVertice(i * 3, points[i].pos - perp * width);
+            mesh.MoveVertice(i * 3 + 1, points[i].pos);
+            mesh.MoveVertice(i * 3 + 2, points[i].pos + perp * width);
+            mesh.verticeColors[i * 3] = edgeColor;
+            mesh.verticeColors[i * 3 + 1] = centerColor;
+            mesh.verticeColors[i * 3 + 2] = edgeColor;
+        }
+    }
+
     public static void DrawLight(FSprite light, Vector2 position, float rad, Color color, float alpha)
     {
         light.SetPosition(position);
@@ -350,6 +407,13 @@ public class RipplespaceAnchorGraphics : AnchorGraphics
 
         float idleSine = 0.5f + 0.5f * Mathf.Sin(time * glowSpeed);
         float glow = Mathf.Lerp(Mathf.Lerp(idleGlowMin, idleGlowMax, idleSine), Mathf.Lerp(talkGlowMin, talkGlowMax, talkSine), talk);
+
+        sLeaser.sprites[DistortionSprite].isVisible = distortionVisible;
+        if (distortionVisible)
+        {
+            sLeaser.sprites[DistortionSprite].SetPosition(drawPos + new Vector2(0f, -cloakLength * 0.45f));
+            sLeaser.sprites[DistortionSprite].alpha = distortionAlpha * FadeAlpha;
+        }
 
         Vector2 headPos = drawPos + new Vector2(0f, headHeight);
         float headGlow = Mathf.Clamp01(glow * headGlowBoost);
@@ -387,6 +451,8 @@ public class RipplespaceAnchorGraphics : AnchorGraphics
         Color lineColor = Color.Lerp(pulsedColor, Color.white, glow * nerveMaxLight);
         float lineAlpha = Mathf.Lerp(dimNerveAlpha, brightNerveAlpha, glow);
         float lightAlpha = Mathf.Lerp(dimLightAlpha, brightLightAlpha, glow);
+
+        float glowScale = lightAlpha / lineAlpha;
         float lightScale = 1f + glow * lightGrow;
 
         for (int s = 0; s < spines.Count; s++)
@@ -401,18 +467,13 @@ public class RipplespaceAnchorGraphics : AnchorGraphics
             }
 
             DrawLongMesh((TriangleMesh)sLeaser.sprites[SpineSprite(s)], spine.points, false, nerveWidth, nerveWidth, lineColor);
-
-            for (int light = 0; light < spineLights; light++)
-            {
-                NervePoint point = spine.points[light * lightPointStep];
-                DrawLight(sLeaser.sprites[SpineLightSprite(s, light)], point.pos, spineLightRad * lightScale, pulsedColor, lightAlpha * FadeAmount(point.progress) * FadeAlpha);
-            }
+            DrawGlowMesh((TriangleMesh)sLeaser.sprites[SpineGlowSprite(s)], spine.points, glowScale, spineGlowSize * lightScale, spineGlowSize * lightScale, pulsedColor);
 
             for (int b = 0; b < spineMaxBranches; b++)
             {
                 bool exists = b < spine.branches.Count;
                 sLeaser.sprites[BranchSprite(s, b)].isVisible = exists;
-                sLeaser.sprites[BranchLightSprite(s, b)].isVisible = exists;
+                sLeaser.sprites[BranchGlowSprite(s, b)].isVisible = exists;
 
                 if (!exists) continue;
 
@@ -428,9 +489,7 @@ public class RipplespaceAnchorGraphics : AnchorGraphics
                 }
 
                 DrawLongMesh((TriangleMesh)sLeaser.sprites[BranchSprite(s, b)], branch.points, true, nerveWidth, nerveWidth * 0.5f, lineColor);
-
-                NervePoint middle = branch.points[spineBranchSegments / 2];
-                DrawLight(sLeaser.sprites[BranchLightSprite(s, b)], middle.pos, spineBranchLightRad * lightScale, pulsedColor, lightAlpha * branchFade);
+                DrawGlowMesh((TriangleMesh)sLeaser.sprites[BranchGlowSprite(s, b)], branch.points, glowScale, spineBranchGlowSize * lightScale, spineBranchGlowSize * lightScale, pulsedColor);
             }
         }
     }

@@ -12,6 +12,8 @@ namespace Stardust.Anchors;
 
 public static class AnchorHooks
 {
+    public static readonly Dictionary<AnchorID, Texture2D> anchorPalettes = [];
+
     public static void Apply()
     {
         Pom.Pom.RegisterManagedObject<Anchor, AnchorData, Pom.Pom.ManagedRepresentation>("Anchor", "Stardust Famine");
@@ -23,6 +25,10 @@ public static class AnchorHooks
         On.Music.GhostSong.Update += GhostSong_Update;
         On.Music.MusicPlayer.GameRequestsSong += MusicPlayer_GameRequestsSong;
         On.Creature.Update += Creature_Update;
+        On.RoomCamera.UpdateGhostMode += RoomCamera_UpdateGhostMode;
+        On.RoomCamera.ApplyFade += RoomCamera_ApplyFade;
+        On.RoomCamera.ApplyPalette += RoomCamera_ApplyPalette;
+        On.RoomCamera.DrawUpdate += RoomCamera_DrawUpdate;
     }
 
     public static Vector2 DialogBox_DrawPos(On.HUD.DialogBox.orig_DrawPos orig, HUD.DialogBox self, float timeStacker)
@@ -34,6 +40,103 @@ public static class AnchorHooks
             value += data.position;
         }
         return value;
+    }
+
+    public static Texture2D GetAnchorPalette(AnchorID id)
+    {
+        if (anchorPalettes.TryGetValue(id, out Texture2D saved)) return saved;
+
+        Texture2D texture = null;
+        string path = AssetManager.ResolveFilePath("palettes" + Path.DirectorySeparatorChar + "anchor_" + id + ".png");
+        if (File.Exists(path))
+        {
+            texture = new Texture2D(32, 16, TextureFormat.ARGB32, false);
+            AssetManager.SafeWWWLoadTexture(ref texture, "file:///" + path, clampWrapMode: false, crispPixels: true);
+            texture.Apply(false);
+        }
+
+        anchorPalettes[id] = texture;
+        return texture;
+    }
+
+    public static void RoomCamera_UpdateGhostMode(On.RoomCamera.orig_UpdateGhostMode orig, RoomCamera self, Room newRoom, int newCamPos)
+    {
+        orig(self, newRoom, newCamPos);
+
+        if (!RoomCameraCWT.TryGetData(self, out var data)) return;
+
+        float previousMode = data.anchorMode;
+
+        data.anchorMode = 0f;
+        data.anchorID = AnchorID.None;
+        if (newRoom?.abstractRoom != null && newRoom.abstractRoom.AnchorPresenceInRoom(out float intensity, out AnchorWorldPresence presence))
+        {
+            data.anchorMode = intensity;
+            data.anchorID = presence.anchorID;
+        }
+
+        if (previousMode > 0f || data.anchorMode > 0f)
+        {
+            self.ApplyFade();
+        }
+    }
+
+    public static void RoomCamera_ApplyFade(On.RoomCamera.orig_ApplyFade orig, RoomCamera self)
+    {
+        orig(self);
+
+        if (!RoomCameraCWT.TryGetData(self, out var data) || data.anchorMode <= 0f) return;
+
+        Texture2D fadeTex = GetAnchorPalette(data.anchorID) ?? self.ghostFadeTex;
+        self.ApplyFadeTexToPalleteTexture(fadeTex, Mathf.Pow(data.anchorMode, 0.25f), data.anchorMode * 0.9f, false, false);
+
+        self.paletteTexture.Apply(false);
+        if (self.rippleData != null)
+        {
+            self.rippleData.paletteTexture.Apply(false);
+            self.rippleData.ApplyPalette();
+            self.rippleData.gameplayPaletteTexture.Apply(false);
+            self.rippleData.ApplyGameplayPalette();
+        }
+        self.ApplyPalette();
+    }
+
+    public static void RoomCamera_ApplyPalette(On.RoomCamera.orig_ApplyPalette orig, RoomCamera self)
+    {
+        orig(self);
+
+        if (self.room == null || !RoomCameraCWT.TryGetData(self, out var data) || data.anchorMode <= 0f) return;
+
+        self.SetUpFullScreenEffect("GrabShaders");
+        self.fullScreenEffect.shader = self.game.rainWorld.Shaders["LevelMelt2"]; // will use a different shader later on
+        self.fullScreenEffect.color = new Color(1f, 0f, 0f);
+        self.lightBloomAlpha = Mathf.Pow(data.anchorMode, 0.5f) * 0.8f;
+        self.lightBloomAlphaEffect = RoomSettings.RoomEffect.Type.None;
+        self.fullScreenEffect.alpha = self.lightBloomAlpha;
+
+        if (self.terrainPalette != null)
+        {
+            float fade = 0f;
+            RoomSettings.TerrainFadePalette terrainFadePalette = self.room.roomSettings.terrainFadePalette;
+            if (terrainFadePalette != null && self.currentCameraPosition >= 0 && self.currentCameraPosition < terrainFadePalette.fades.Length)
+            {
+                fade = terrainFadePalette.fades[self.currentCameraPosition];
+            }
+            self.terrainPalette.UpdateFade(fade, self.mushroomMode, self.DarkPalette, data.anchorMode, self.rotMode);
+        }
+    }
+
+    public static void RoomCamera_DrawUpdate(On.RoomCamera.orig_DrawUpdate orig, RoomCamera self, float timeStacker, float timeSpeed)
+    {
+        orig(self, timeStacker, timeSpeed);
+
+        if (self.room == null || !RoomCameraCWT.TryGetData(self, out var data) || data.anchorMode <= 0f) return;
+
+        Shader.SetGlobalFloat(RainWorld.ShadPropCloudsSpeed, 1f + 3f * data.anchorMode);
+        if (self.room.roomSettings.Clouds != 0f)
+        {
+            Shader.SetGlobalFloat(RainWorld.ShadPropLight1, Mathf.Lerp(Shader.GetGlobalFloat(RainWorld.ShadPropLight1), -0.4f, data.anchorMode));
+        }
     }
 
     public static void SpawnAnchor(this World world)

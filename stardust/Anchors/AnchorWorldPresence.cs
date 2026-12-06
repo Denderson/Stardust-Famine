@@ -50,6 +50,7 @@ public class AnchorWorldPresence : World.IMigrationInfluence
             case AnchorID.Mindspace:
             case AnchorID.Weaverspace:
             case AnchorID.Interstice: return null;
+            case AnchorID.None: return null;
             default: return null;
         }
     }
